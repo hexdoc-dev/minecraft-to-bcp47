@@ -169,7 +169,6 @@ wheels = [
 
 [[package]]
 name = "minecraft-to-bcp47"
-version = "0.1.0"
 source = { editable = "." }
 
 [package.dev-dependencies]

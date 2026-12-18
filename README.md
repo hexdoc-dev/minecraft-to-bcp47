@@ -10,7 +10,7 @@ print(MINECRAFT_TO_BCP47['enws']) # Shakespeare
 
 ## Updating
 
-`uv run ./update.py` copies an LLM prompt to the clipboard. Use an advanced model that can connect to the internet. The
+`uv run python update.py` copies an LLM prompt to the clipboard. Use an advanced model that can connect to the internet. The
 result will be the new table entries.
 
 ## Building as a Wheel

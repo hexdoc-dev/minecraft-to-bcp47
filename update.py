@@ -1,14 +1,13 @@
-#!/usr/bin/env -S uv run --script
-from pathlib import Path
-import pyperclip
-import re
-import requests
-import sys
 import textwrap
-import tomllib
 import typing
+
+import pyperclip
+import requests
 import wikitextparser as wtp
-import minecraft_to_bcp47
+from wikitextparser import Template
+
+from minecraft_to_bcp47 import MINECRAFT_TO_BCP47
+from minecraft_to_bcp47.__version__ import VERSION
 
 # code for stripping footnotes/references from the Minecraft wiki
 FOOTNOTE_TEMPLATES = {"fn", "efn", "note", "ref", "refn", "su", "#tag:ref"}
@@ -16,10 +15,10 @@ FOOTNOTE_TEMPLATES = {"fn", "efn", "note", "ref", "refn", "su", "#tag:ref"}
 WIKI_BASE = "https://minecraft.wiki/"
 
 # python 3.11 doesn't like '\n' inside fstrings
-NEWLINE: typing.Final[str] = "\n"
+NEWLINE = "\n"
 
 
-def strip_footnotes(template: wtp.Template) -> str:
+def strip_footnotes(template: Template) -> str:
     name = template.normal_name().lower()
     if name in FOOTNOTE_TEMPLATES:
         return ""
@@ -43,7 +42,8 @@ def llm_prompt(old_table: dict[str, str], new_table: dict[str, str]) -> str:
     for key in sorted_new_keys:
         md_list += f"- {key}: {new_table[key]}\n"
 
-    template = textwrap.dedent("""\
+    template = textwrap.dedent(
+        """\
         Map the following newly added Minecraft language table entries to canonical RFC 5646 / BCP 47 language tags.
         
         Follow the conventions established in our existing non-standard mappings:
@@ -51,22 +51,19 @@ def llm_prompt(old_table: dict[str, str], new_table: dict[str, str]) -> str:
         - Joke/conlang variants without IANA subtags use `-x-` private-use subtags (e.g., `en_pt` -> `en-x-pirate`, `vp_vl` -> `art-x-viossa`).
         - Strip bogus or placeholder region codes (e.g., `qya_aa` -> `qya`, `eo_uy` -> `eo`).
         - Replace ISO 639-5 family codes or colliding codes with specific ISO 639-3 subtags (e.g., `fra_de` -> `vmf-DE`).
+                               
+        Look up primary sources rather than relying on your recall.
         
         New Wiki rows to map:
         {md_list}
         Output ONLY a Python dict literal mapping the Minecraft locale code to the BCP 47 string, with a comment per line explaining the subtag choice.
-        """)
+        """
+    )
     return template.format(md_list=md_list)
 
 
 def main():
-    project_root: Path = Path(__file__).resolve().parent
-
-    with open(project_root / "pyproject.toml", "rb") as pp:
-        pyproject = tomllib.load(pp)
-
-    version: str = pyproject["project"]["version"]
-    headers = {"User-Agent": f"minecraft-to-bcp47/{version}"}
+    headers = {"User-Agent": f"minecraft-to-bcp47/{VERSION}"}
 
     params = {
         "action": "parse",
@@ -116,11 +113,11 @@ def main():
         row_dict = dict(zip(headers, clean_cells))
         new_wiki_table[row_dict["Locale code (JE)"]] = row_dict["Name in the game"]
 
-    if not (new_wiki_table.keys() - minecraft_to_bcp47.MINECRAFT_TO_BCP47.keys()):
+    if not (new_wiki_table.keys() - MINECRAFT_TO_BCP47.keys()):
         print("Already up-to-date.")
         return
 
-    prompt = llm_prompt(minecraft_to_bcp47.MINECRAFT_TO_BCP47, new_wiki_table)
+    prompt = llm_prompt(MINECRAFT_TO_BCP47, new_wiki_table)
 
     pyperclip.copy(prompt)
     print(f"Copied prompt to clipboard ({len(prompt)} characters).")
